@@ -14,7 +14,7 @@ from app.mahjong_logic.helpers import Tile, Call # helpersもインポート
 def test_normal_hand_ryanmen():
     """通常手（4面子1雀頭）の解析テスト（両面待ち）"""
     # セットアップ: 234m 456p 789s 11z の手で4m待ち
-    hand = ["1z", "1z", "2m", "3m", "4p", "5p", "6p", "7s", "8s", "9s"]
+    hand = ["1z", "1z", "2m", "3m", "4p", "5p", "6p", "7s", "8s", "9s", "5z", "5z", "5z"]
     agari_hai = "4m"
     full_hand = hand + [agari_hai] # 門前の手牌は11枚 + 和了牌
 
@@ -34,7 +34,8 @@ def test_normal_hand_ryanmen():
     expected_mentsu = {
         ('2m', '3m', '4m'), 
         ('4p', '5p', '6p'),
-        ('7s', '8s', '9s')
+        ('7s', '8s', '9s'),
+        ('5z', '5z', '5z')
     }
     # analyzer.pyのバグ修正：アガリ牌を含む面子が複数ある場合に対応
     actual_mentsu_all = pattern["mentsu"]
@@ -58,7 +59,7 @@ def test_chiitoitsu():
     assert len(result) == 1
     
     pattern = result[0]
-    assert pattern["type"] == "chitoi"
+    assert pattern["type"] == "chitoitsu"
     assert pattern["machi"] == "tanki"
     
     # 7種類の対子の牌が含まれているか
@@ -89,7 +90,7 @@ def test_hand_with_ankan():
         """暗槓（アンカン）を含む通常手の解析テスト"""
         # セットアップ: 1mの暗槓, 567sの順子, 11zの雀頭があり、3pで24pの嵌張待ちを和了
         # 完成形: 1m x4, 234p, 567s, 1z x2
-        hand = ["1m", "1m", "1m", "1m", "2p", "4p", "5s", "6s", "7s", "1z", "1z"]
+        hand = ["1m", "1m", "1m", "1m", "2p", "4p", "5s", "6s", "7s", "1z", "1z", "7z", "7z", "7z"]
         agari_hai = "3p"
         full_hand = hand + [agari_hai]
 
@@ -109,7 +110,8 @@ def test_hand_with_ankan():
         expected_mentsu = {
             ('1m', '1m', '1m', '1m'), # 1mの暗槓
             ('2p', '3p', '4p'),
-            ('5s', '6s', '7s')
+            ('5s', '6s', '7s'),
+            ('7z', '7z', '7z')
         }
         
         # 実際に解析された面子を比較可能な形式（ソート済みタプルのセット）に変換
@@ -137,8 +139,8 @@ def test_hand_with_multiple_interpretations():
     # 解析結果からtypeのセットを作成
     types_found = {pattern['type'] for pattern in result}
     
-    # 'normal'(二盃口)と'chitoi'(七対子)の両方が含まれていることを確認
-    assert types_found == {'normal', 'chitoi'}
+    # 'normal'(二盃口)と'chitoitsu'(七対子)の両方が含まれていることを確認
+    assert types_found == {'normal', 'chitoitsu'}
 
 
 def test_hand_with_shanpon_wait():
@@ -172,7 +174,8 @@ def test_hand_with_open_meld():
     # セットアップ: 1zをポンしており、2pの雀頭、345sの順子、67mで8mを待つ両面待ち
     hand_concealed = ["2p", "2p", "3s", "4s", "5s", "6m", "7m"]
     agari_hai = "8m"
-    full_hand_concealed = hand_concealed + [agari_hai]
+    full_hand_concealed = (hand_concealed + [agari_hai]
+                           + ["7p", "7p", "7p", "1z", "1z", "1z"])
     
     called_mentsu = [Call('pon', ['1z', '1z', '1z'])]
 
@@ -191,7 +194,8 @@ def test_hand_with_open_meld():
     expected_mentsu = {
         ('1z', '1z', '1z'), # ポンした面子
         ('3s', '4s', '5s'),
-        ('6m', '7m', '8m')
+        ('6m', '7m', '8m'),
+        ('7p', '7p', '7p')
     }
     actual_mentsu = {tuple(sorted(m, key=Tile.sort_key)) for m in pattern["mentsu"]}
     assert actual_mentsu == expected_mentsu
@@ -216,7 +220,7 @@ def test_non_winning_hand():
 def test_hand_with_penchan_wait():
     """辺張待ち（ペンチャンマチ）の解析テスト"""
     # セットアップ: 12mで3m待ち。雀頭は1z、他は順子。
-    hand = ["1m", "2m", "1z", "1z", "5p", "6p", "7p", "5s", "6s", "7s"]
+    hand = ["1m", "2m", "1z", "1z", "5p", "6p", "7p", "5s", "6s", "7s", "7z", "7z", "7z"]
     agari_hai = "3m"
     full_hand = hand + [agari_hai]
 
@@ -233,10 +237,11 @@ def test_hand_with_penchan_wait():
     
 def test_hand_with_chi_meld():
     """チーを含む手牌の解析テスト"""
-    # セットアップ: 123sをチー。残りは456m, 777p, 99z。9zの単騎待ち。
-    hand_concealed = ["4m", "5m", "6m", "7p", "7p", "7p", "9z"]
-    agari_hai = "9z"
-    full_hand_concealed = hand_concealed + [agari_hai]
+    # セットアップ: 123sをチー。残りは456m, 777p, 77z。7zの単騎待ち。
+    hand_concealed = ["4m", "5m", "6m", "7p", "7p", "7p", "7z"]
+    agari_hai = "7z"
+    full_hand_concealed = (hand_concealed + [agari_hai]
+                           + ["8m", "8m", "8m", "1s", "2s", "3s"])
     
     # 鳴きの情報を作成
     called_mentsu = [Call('chi', ['1s', '2s', '3s'])]
@@ -249,14 +254,15 @@ def test_hand_with_chi_meld():
     assert len(result) == 1
     pattern = result[0]
 
-    assert pattern["janto"] == "9z"
+    assert pattern["janto"] == "7z"
     assert pattern["machi"] == "tanki"
     
     # 期待される全ての面子（鳴き面子＋手牌の面子）
     expected_mentsu = {
         ('1s', '2s', '3s'), # チーした面子
         ('4m', '5m', '6m'),
-        ('7p', '7p', '7p')
+        ('7p', '7p', '7p'),
+        ('8m', '8m', '8m')
     }
     actual_mentsu = {tuple(sorted(m, key=Tile.sort_key)) for m in pattern["mentsu"]}
     assert actual_mentsu == expected_mentsu

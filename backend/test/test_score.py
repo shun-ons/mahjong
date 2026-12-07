@@ -27,7 +27,7 @@ class TestMahjongScorer:
             "jikaze": "2z",
         }
         
-        scorer = MahjongScorer(full_hand, [], agari_hai, **game_state)
+        scorer = MahjongScorer(full_hand, [], agari_hai=agari_hai, **game_state)
         result = scorer.calculate()
         
         # リーチ(1) + ツモ(1) + 平和(1) + ドラ1(4s) = 4飜
@@ -55,7 +55,7 @@ class TestMahjongScorer:
             "is_oya": True,    # 親
         }
         
-        scorer = MahjongScorer(full_hand, called_mentsu, agari_hai, **game_state)
+        scorer = MahjongScorer(full_hand, called_mentsu, agari_hai=agari_hai, **game_state)
         result = scorer.calculate()
         
         # 白(1飜)のみ
@@ -76,15 +76,15 @@ class TestMahjongScorer:
         game_state = {
             "is_tsumo": True,
             "is_oya": False, # 子
-            "dora_indicators": "1m", # ドラは1m
+            "dora_indicators": "1m", # 表示牌1m → ドラ2m
             "bakaze": "2z",
             "jikaze": "2z",
         }
 
-        scorer = MahjongScorer(full_hand, called_mentsu, agari_hai, **game_state)
+        scorer = MahjongScorer(full_hand, called_mentsu, agari_hai=agari_hai, **game_state)
         result = scorer.calculate()
 
-        # 混一色(2) + 役牌:東(1) + ドラ:白(1) = 4飜40符 -> 満貫切り上げ
+        # 混一色(2) + 白(1) + ドラ2m(1) = 4飜40符の満貫
         assert result["han"] == 4
         assert result["fu"] == 40 # 満貫なので符は実質無関係
         assert result["score_name"] == "満貫"

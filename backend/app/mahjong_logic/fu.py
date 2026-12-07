@@ -2,7 +2,6 @@ from .helpers import Tile, Call
 
 # SANGENPAIはヘルパー側にあるかもしれませんが、念のためここに定義
 SANGENPAI = {"5z", "6z", "7z"}
-YAKUMAN_LIST = ["国士無双", "四暗刻", "大三元", "緑一色", "字一色", "清老頭", "九蓮宝燈", "四槓子", "天和", "地和"]
 
 class FuCalculator:
     """
@@ -31,7 +30,7 @@ class FuCalculator:
             int: 最終的な符（10の倍数に切り上げ済み）。
         """
         # --- ステップ1：例外役の処理 ---
-        if any(yaku in self.found_yaku for yaku in YAKUMAN_LIST):
+        if any(han >= 13 for han in self.found_yaku.values()):
             return 0
         if "七対子" in self.found_yaku:
             return 25
@@ -64,13 +63,14 @@ class FuCalculator:
     def _get_mentsu_fu(self) -> int:
         """面子（メンツ）に付く符を計算する。"""
         mentsu_fu = 0
-        agari_hai = self.game_state.get("agari_hai")
+        agari_hai = Tile.to_normal(self.game_state.get("agari_hai", ""))
         is_tsumo = self.game_state.get("is_tsumo", False)
         
         # 鳴き面子の情報を比較しやすいようにタプルのセットに変換
-        called_mentsu_tuples = {tuple(m.tiles) for m in self.called_mentsu}
+        called_mentsu_tuples = {tuple(Tile.to_normal(t) for t in m.tiles) for m in self.called_mentsu}
 
-        for meld in self.analysis.get("mentsu", []):
+        for index, tiles in enumerate(self.analysis.get("mentsu", [])):
+            meld = [Tile.to_normal(t) for t in tiles]
             # 順子の符は0
             if len(set(meld)) == 3:
                 continue
@@ -85,7 +85,11 @@ class FuCalculator:
             is_open = tuple(sorted(meld, key=Tile.sort_key)) in called_mentsu_tuples
 
             # ロンで完成した刻子は明刻扱い
-            is_ron_kotsu = not is_tsumo and (agari_hai in meld)
+            is_ron_kotsu = not is_tsumo and (
+                index == self.analysis["agari_mentsu_index"]
+                if "agari_mentsu_index" in self.analysis
+                else self.analysis.get("machi") == "shanpon" and agari_hai in meld
+            )
             
             if is_kantsu:
                 base = 8 if is_open else 16 # 明槓:8, 暗槓:16
@@ -126,7 +130,7 @@ class FuCalculator:
         fu = 0
         if machi in ['kanchan', 'penchan', 'tanki']:
             fu += 2
-        return 0
+        return fu
 
     def _round_up_fu(self, fu: int) -> int:
         """符の1の位を切り上げる。"""

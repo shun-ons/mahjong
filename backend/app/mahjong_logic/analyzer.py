@@ -1,4 +1,4 @@
-from .helpers import Tile, Call
+from .helpers import Tile, Call, VALID_TILES
 import collections
 
 # 牌の定義
@@ -25,7 +25,7 @@ class HandAnalysis:
             called_mentsu (list[Call]): 鳴きの情報 (例: [Call("pon", [1m,2m,3m]), Call("chi", [4m,5m,6m]) )
             agari_hai (str)   : アガリ牌の文字列 (例: "5m")
         """
-        self.hand = sorted(hand, key=Tile.sort_key)
+        self.hand = hand
         self.called_mentsu = called_mentsu
         self.agari_hai = agari_hai
         self.agari_combinations = self._analyze()
@@ -45,7 +45,7 @@ class HandAnalysis:
             return [[]]
         
         # 最初の牌を取り出す.
-        tile = next(iter(hand_counter))
+        tile = min(hand_counter, key=Tile.sort_key)
         count = hand_counter[tile]
         results = []
         
@@ -98,69 +98,67 @@ class HandAnalysis:
         Returns:
             list[dict]: 解析結果のリスト.各辞書は面子の情報を含む.
         """
-        agari_combination = []
+        if not isinstance(self.hand, list) or any(
+            not isinstance(t, str) or t not in VALID_TILES for t in self.hand
+        ):
+            return []
+        if not 14 <= len(self.hand) <= 18:
+            return []
+        if self.agari_hai not in self.hand or len(self.called_mentsu) > 4:
+            return []
         normalization_hand = [Tile.to_normal(t) for t in self.hand]
-        # 国士無双と七対子のチェック.
+        agari_normal = Tile.to_normal(self.agari_hai)
         counts = collections.Counter(normalization_hand)
-        # 同じ牌が5枚以上ある場合は、和了形不成立として空のリストを返す
         if any(c > 4 for c in counts.values()):
             return []
-        if len(self.called_mentsu) == 0 and len(self.hand) == 14:
-            # 国士無双の判定.
-            if set(counts.keys()) == YAOCHUHAI:
-                return [{"type": "kokushi", "janto": self.agari_hai, "mentsu": self.hand}]
-            # 七対子の判定.
+
+        agari_combination = []
+        if not self.called_mentsu and len(self.hand) == 14:
+            if set(counts) == YAOCHUHAI:
+                return [{"type": "kokushi", "janto": next(t for t, c in counts.items() if c == 2),
+                         "mentsu": normalization_hand}]
             if len(counts) == 7 and all(c == 2 for c in counts.values()):
-                machi_type = "tanki" # 七対子は単騎待ち.
-                agari_combination.append({"type": "chitoitsu", "janto": None, "mentsu": self.hand, "machi": machi_type})
-        
-        # 4面子1雀頭の解析.
-        hand_counter = collections.Counter(normalization_hand)
+                agari_combination.append({
+                    "type": "chitoitsu", "janto": None,
+                    "mentsu": normalization_hand, "machi": "tanki",
+                })
+
+        # 写真の牌リストには副露も含むため、解析前に一度だけ取り除く。
+        closed_counts = collections.Counter(self.hand)
         open_mentsu = []
-        for m in self.called_mentsu:
-            open_mentsu.append(m.tiles)
-            for tile in m.tiles:
-                hand_counter[tile] -= 1
-        # Counterから枚数が1以上の牌だけをリストに戻す
-        closed_hand = list(hand_counter.elements())
-        results_normal = []
-        
-        # 雀頭の候補を探す.
-        closed_hand_counter = collections.Counter(closed_hand)
-        unique_tiles = sorted(list(closed_hand_counter), key=Tile.sort_key)
-        for janto_candidate in unique_tiles:
-            normal_janto_candidate = Tile.to_normal(janto_candidate)
-            # 雀頭候補が手牌に2枚以上ある場合のみ処理.
-            if closed_hand.count(normal_janto_candidate) >= 2:
-                # 雀頭を除いた手牌から面子の組み合わせを探す.
-                temp_hand = closed_hand[:]
-                temp_hand.remove(normal_janto_candidate)
-                temp_hand.remove(normal_janto_candidate)
-                combinations = self._find_combinations(collections.Counter(temp_hand))
-                # 各面子の組み合わせに対して待ちの形を判定.
-                for combo in combinations:
-                    # 待ちの形を判定.
-                    agari_mentsu = []
-                    is_agari_in_janto = self.agari_hai == normal_janto_candidate
-                    # アガリ牌が手牌に含まれているか確認.
-                    for m in combo:
-                        if self.agari_hai in m:
-                            agari_mentsu.append(m)
-                    # アガリ牌が面子に含まれていない場合は雀頭待ちかどうかを確認.
-                    if not agari_mentsu and not is_agari_in_janto:
-                        continue
-                    for i in range(len(combo)):
-                        for j in range(len(combo[i])):
-                            if not combo[i][j] in self.hand:
-                                combo[i][j] = combo[i][j] + 'r'  # 赤ドラの牌を元に戻す.
-                    machi = self._get_machi_type(agari_mentsu[0] if agari_mentsu else [], normal_janto_candidate, is_agari_in_janto)                    
-                    results_normal.append({
-                        "type": "normal",
-                        "janto": normal_janto_candidate,
-                        "mentsu": combo + open_mentsu,
-                        "machi": machi
-                    })
-        agari_combination.extend(results_normal)
+        for call in self.called_mentsu:
+            tiles = [Tile.to_normal(t) for t in call.tiles]
+            open_mentsu.append(tiles)
+            closed_counts.subtract(call.tiles)
+        if any(c < 0 for c in closed_counts.values()):
+            return []
+        closed_hand = [Tile.to_normal(t) for t in closed_counts.elements()]
+        for janto in sorted(set(closed_hand), key=Tile.sort_key):
+            if closed_hand.count(janto) < 2:
+                continue
+            remaining = closed_hand[:]
+            remaining.remove(janto)
+            remaining.remove(janto)
+            for combo in self._find_combinations(collections.Counter(remaining)):
+                if len(combo) + len(open_mentsu) != 4:
+                    continue
+                # 和了牌をどの面子に割り当てるかで、待ち・暗刻・符が変わる。
+                winning_indices = [i for i, m in enumerate(combo)
+                                   if agari_normal in m and len(m) == 3]
+                if agari_normal == janto:
+                    winning_indices.append(None)
+                for index in winning_indices:
+                    machi = self._get_machi_type(
+                        combo[index] if index is not None else [],
+                        janto, index is None,
+                    )
+                    pattern = {
+                        "type": "normal", "janto": janto,
+                        "mentsu": combo + open_mentsu, "machi": machi,
+                        "agari_mentsu_index": index,
+                    }
+                    if pattern not in agari_combination:
+                        agari_combination.append(pattern)
         return agari_combination
 
     def _get_machi_type(self, mentsu: list[str], janto: list[str], is_agari_in_janto: bool) -> str:

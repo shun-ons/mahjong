@@ -23,8 +23,7 @@ docker run -d \
   -p ${BACKEND_PORT}:${BACKEND_PORT} \
   --name $BACKEND_NAME \
   --network $NETWORK_NAME \
-  -v "$(pwd)/runs:/runs" \
-  -v "$(pwd)/runs/detect/mahjong_train/weights/best.pt:/yolov8m.pt" \
+  -v "$(pwd)/runs:/app/runs:ro" \
   $BACKEND_IMAGE
 
 echo "Starting frontend container ($FRONTEND_NAME)..."

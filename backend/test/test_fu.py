@@ -17,7 +17,7 @@ class TestFuCalculator:
         """平和ツモは20符になることをテスト"""
         calculator = FuCalculator(
             analysis={},
-            melds=[],
+            called_mentsu=[],
             found_yaku={"平和": 1},
             game_state={"is_tsumo": True}
         )
@@ -27,7 +27,7 @@ class TestFuCalculator:
         """平和ロンは30符になることをテスト"""
         calculator = FuCalculator(
             analysis={},
-            melds=[],
+            called_mentsu=[],
             found_yaku={"平和": 1},
             game_state={"is_tsumo": False}
         )
@@ -37,7 +37,7 @@ class TestFuCalculator:
         """七対子は25符になることをテスト"""
         calculator = FuCalculator(
             analysis={},
-            melds=[],
+            called_mentsu=[],
             found_yaku={"七対子": 1},
             game_state={}
         )
@@ -48,7 +48,7 @@ class TestFuCalculator:
         # 手牌: 234m, 555p(暗刻), 678s, 99z(雀頭), 嵌張3m待ちロン
         analysis = {
             "mentsu": [["2m", "3m", "4m"], ["5p", "5p", "5p"], ["6s", "7s", "8s"]],
-            "janto": "9z",
+            "janto": "4z",
             "machi": "kanchan"
         }
         game_state = {
@@ -57,7 +57,7 @@ class TestFuCalculator:
         }
         
         calculator = FuCalculator(analysis, [], {}, game_state)
-        # 計算: 副底20 +
+        assert calculator.calculate() == 40
         
     def test_calculate_fu_with_penchan_wait(self):
         """辺張待ちの符計算をテスト"""
@@ -122,7 +122,8 @@ class TestFuCalculator:
         """複数の鳴きと単騎待ちのテスト"""
         # 手牌: 234m(チー), 567p(チー), 2z(ポン), 1s(単騎待ち)ツモ
         analysis = {
-            "mentsu": [], # analyzerは門前面子のみ返す想定
+            "mentsu": [["2m", "3m", "4m"], ["5p", "6p", "7p"],
+                       ["2z", "2z", "2z"], ["7s", "8s", "9s"]],
             "janto": "1s",
             "machi": "tanki"
         }

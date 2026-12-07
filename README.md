@@ -55,3 +55,31 @@ curl -L "https://app.roboflow.com/ds/CKT3me5L4k?key=g9RQEWzW6m" > roboflow.zip; 
 ## トラブルシューティング
 現在作成中.
 運用中に不具合が生じた場合,ここに対策法を記述します.
+
+## ローカルでの起動とテスト
+
+Pythonの依存関係は `backend/requirements.txt`、画面側は
+`frontend/package.json` を参照してください。
+
+```sh
+python3 backend/run.py  # API: http://localhost:8000
+cd frontend
+npm install
+npm run dev            # /api は8000番ポートへ転送
+```
+
+バックエンドの依存関係を導入した環境で、リポジトリのルートから実行します。
+`test_server.py` は手動確認用サーバーで、Flask-Corsを使用します。
+
+```sh
+python3 -m pip install pytest pytest-mock Flask-Cors
+python3 -m pytest backend/test -q
+npm --prefix frontend run build
+```
+
+手牌写真には和了牌・副露・槓の4枚すべてを含めてください。
+ドラ欄には**ドラ表示牌**を入力します（例: `3s` を指定すると `4s` がドラ）。
+学習済みモデルの配置と入力仕様は
+[認識仕様](docs/recognition_design.md)、
+[API仕様](docs/route_design.md)、
+[計算仕様](docs/mahjong_logic_design.md) を参照してください。

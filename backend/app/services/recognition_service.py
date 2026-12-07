@@ -17,16 +17,6 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-try:
-    # パスが設定されたので、'ml'モジュールからインポートできます。
-    # 'recognition.py'には'analyze_hand_from_image'のような関数があると仮定します。
-    from ml.recognition import analyze_hand_from_image
-except ImportError as e:
-    raise ImportError(
-        "'ml.recognition'からのインポートに失敗しました。"
-        "ファイルが存在し、プロジェクト構造が正しいことを確認してください。"
-    ) from e
-
 # --- カスタム例外クラス ---
 
 class NoTilesDetectedError(Exception):
@@ -55,15 +45,18 @@ def detect_tiles(image_data: bytes) -> List[str]:
         ValueError: 画像データが破損しているか、サポートされていない形式の場合に
                     認識モジュールから発生する可能性があります。
     """
-    # プロジェクトルートからの相対パスとして、学習済みモデルファイルへのパスを定義します。
+    # 画像認識を使わない再計算ではGPU関連ライブラリを読み込まない。
+    from ml.recognition import analyze_hand_from_image
+
     model_path = os.path.join(
         PROJECT_ROOT, 'runs', 'detect', 'mahjong_train_v3', 'weights', 'best.pt'
     )
 
     if not os.path.exists(model_path):
-        # もし指定された学習済みモデルが見つからない場合、代替を用意することが望ましいです。
-        # ここでは、代替としてベースモデルを試します。
-        fallback_path = os.path.join(PROJECT_ROOT, 'yolov8m.pt')
+        # 既存の学習済み麻雀モデルも使用できる。
+        fallback_path = os.path.join(
+            PROJECT_ROOT, 'runs', 'detect', 'mahjong_train', 'weights', 'best.pt'
+        )
         if os.path.exists(fallback_path):
             print(f"警告: 学習済みモデルが {model_path} に見つかりません。{fallback_path} を使用します。")
             model_path = fallback_path

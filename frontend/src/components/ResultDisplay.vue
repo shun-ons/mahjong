@@ -62,8 +62,8 @@ defineProps({
         <div class="yaku-list">
             <h3 class="yaku-title">成立役</h3>
             <ul>
-                <li v-for="(han, yaku) in result.yaku" :key="yaku">
-                    {{ yaku + 1}} <span class="yaku-han">({{ han }})</span>
+                <li v-for="yaku in result.yaku" :key="yaku">
+                    {{ yaku }}
                 </li>
             </ul>
         </div>
