@@ -1,4 +1,5 @@
 mahjong_env
+.venv/
 # Pythonのコンパイル済みキャッシュ
 __pycache__/
 /Mahjang.v2i.yolov8/
