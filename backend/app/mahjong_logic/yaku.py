@@ -19,17 +19,25 @@ class YakuJudge:
             context (dict)           : 役判定に必要なコンテキスト情報.
                                         (例: is_tsumo, is_riichi, is_ippatsu, etc.)
         """
-        self.mentsu_list = analysis["mentsu"]
+        if analysis["type"] == "normal":
+            self.mentsu_list = [[Tile.to_normal(t) for t in m]
+                                for m in analysis["mentsu"]]
+        else:
+            self.mentsu_list = [Tile.to_normal(t) for t in analysis["mentsu"]]
         self.janto = analysis["janto"]
         self.type = analysis["type"]
-        print(self.type)
         if self.type != 'chitoitsu' and self.type != 'kokushi':
             self.hand = [self.janto, self.janto] + sum(self.mentsu_list, [])
         else:
             self.hand = self.mentsu_list
         self.machi = analysis.get("machi", "ryanmen")
         self.called_mentsu_list = called_mentsu_list
-        self.context = context
+        self.context = dict(context)
+        self.context.setdefault('is_menzen', not called_mentsu_list)
+        if 'agari_hai' in self.context:
+            self.context['agari_hai'] = Tile.to_normal(self.context['agari_hai'])
+        self.agari_mentsu_index = analysis.get('agari_mentsu_index')
+        self.has_agari_index = 'agari_mentsu_index' in analysis
         
     def check_all_yaku(self) -> dict:
         """
@@ -44,6 +52,10 @@ class YakuJudge:
         yaku_dict = {}
         is_menzen = self.context.get('is_menzen', False)
         
+        for flag, name in [('is_tenhou', '天和'), ('is_chiihou', '地和')]:
+            if self.context.get(flag, False) and is_menzen and self.context.get('is_tsumo', False):
+                yaku_dict[name] = 13
+
         # 国士無双の判定.
         if self.type == 'kokushi':
             if self._is_kokushi_13men_machi():
@@ -56,8 +68,12 @@ class YakuJudge:
             # 字一色七対子は役満.
             if self._is_tuuiisou():
                 yaku_dict['字一色'] = 13
+            if yaku_dict:
+                return yaku_dict
             # 通常の七対子.
             yaku_dict['七対子'] = 2
+            if self._is_double_riichi():
+                yaku_dict['ダブル立直'] = 2
             if self._is_riiti():
             # 複合役の判定.
                 yaku_dict['立直'] = 1
@@ -71,6 +87,12 @@ class YakuJudge:
                 yaku_dict['混老頭'] = 2
             if self._is_chinitsu():
                 yaku_dict['清一色'] = 6
+            elif self._is_honitsu():
+                yaku_dict['混一色'] = 3
+            if self._is_haitei():
+                yaku_dict['海底摸月'] = 1
+            if self._is_houtei():
+                yaku_dict['河底撈魚'] = 1
                 
                 
         # 通常の役の判定.
@@ -78,19 +100,18 @@ class YakuJudge:
             # 役満の判定.
             if self._is_daisuushi():
                 yaku_dict['大四喜'] = 26
-                return yaku_dict
             normal, junsei = self._is_churenpoutou()
             if normal:
                 if junsei:
                     yaku_dict['純正九蓮宝燈'] = 26
-                    return yaku_dict
-                yaku_dict['九蓮宝燈'] = 13
+                else:
+                    yaku_dict['九蓮宝燈'] = 13
             normal, tanki = self._is_suuankou()
             if normal:
                 if tanki:
                     yaku_dict['四暗刻単騎'] = 26
-                    return yaku_dict
-                yaku_dict['四暗刻'] = 13
+                else:
+                    yaku_dict['四暗刻'] = 13
             if self._is_daisangen():
                 yaku_dict['大三元'] = 13
             if self._is_suukantsu():
@@ -103,12 +124,6 @@ class YakuJudge:
                 yaku_dict['清老頭'] = 13
             if self._is_shousuushi():
                 yaku_dict['小四喜'] = 13
-            if self.context.get('is_tenhou', False):
-                yaku_dict['天和'] = 13
-                return yaku_dict
-            if self.context.get('is_chiihou', False):
-                yaku_dict['地和'] = 13
-                return yaku_dict
             # 役満は役満以外の役と複合しないため、ここで終了.
             if len(yaku_dict) > 0:
                 return yaku_dict
@@ -191,9 +206,6 @@ class YakuJudge:
                 yaku_dict['一発'] = 1
             if self._is_riiti():
                 yaku_dict['立直'] = 1
-            dora_count = self._is_dora()
-            if dora_count > 0:
-                yaku_dict['ドラ'] = dora_count
         return yaku_dict
             
         
@@ -238,7 +250,7 @@ class YakuJudge:
         Returns:
             list[str]: 槓子の牌のリスト.
         """
-        kantsu_list = [mentsu[0] for mentsu in self.mentsu_list if len(set(mentsu)) == 4]
+        kantsu_list = [mentsu[0] for mentsu in self.mentsu_list if len(mentsu) == 4]
         return kantsu_list
     
     # --- 1飜役の判定メソッド ---
@@ -249,7 +261,9 @@ class YakuJudge:
         Returns:
             bool: 立直が成立する場合はTrue, それ以外はFalse.
         """
-        return self.context.get('is_riichi', False)
+        return (self.context.get('is_menzen', False)
+                and self.context.get('is_riichi', False)
+                and not self.context.get('is_double_riichi', False))
     
     def _is_ippatsu(self) -> bool:
         """
@@ -258,26 +272,8 @@ class YakuJudge:
         Returns:
             bool: 一発が成立する場合はTrue, それ以外はFalse.
         """
-        return self.context.get('is_ippatsu', False)
-    
-    def _is_dora(self) -> int:
-        """
-        ドラの枚数をカウントする関数.
-        ドラ、赤ドラ、裏ドラの合計を返す.
-        
-        Returns:
-            int: ドラ、赤ドラ、裏ドラの合計枚数.
-        """
-        dora = [d.strip() for d in self.context.get('dora_indicators', '').split(',') if not d.strip().isspace()]
-        ura_dora = [u_d.strip() for u_d in self.context.get('ura_dora_indicators', '').split(',') if not u_d.strip().isspace()]
-        akadora = ['5mr', '5pr', '5sr']  # 赤ドラの牌
-        dora_list = dora + ura_dora + akadora
-        dora_count = 0
-        
-        for tile in self.hand:
-            if tile in dora_list:
-                dora_count += 1
-        return dora_count
+        return (self.context.get('is_ippatsu', False)
+                and (self._is_riiti() or self._is_double_riichi()))
     
     def _is_menzen_tsumo(self) -> bool:
         """
@@ -295,13 +291,13 @@ class YakuJudge:
         Returns:
             bool: 平和が成立する場合はTrue, それ以外はFalse.
         """
-        # 平和は門前で、両面待ちで、雀頭が役牌でないことが条件
-        if self.context.get('is_menzen', False) and \
-            (self.machi == 'ryanmen') and\
-            (self.janto not in YAOCHUHAI):
-            return True
-        return False
-    
+        value_tiles = SANGENPAI + [self.context.get('bakaze'),
+                                  self.context.get('jikaze')]
+        return (self.context.get('is_menzen', False)
+                and self.machi == 'ryanmen'
+                and self.janto not in value_tiles
+                and len(self._get_shuntsu()) == 4)
+
     def _is_iipeko(self) -> bool:
         """
         一盃口の判定を行う.
@@ -399,7 +395,7 @@ class YakuJudge:
         Returns:
             bool: 海底摸月が成立する場合はTrue, それ以外はFalse.
         """
-        return self.context.get('is_haitei', False)
+        return self.context.get('is_haitei', False) and self.context.get('is_tsumo', False)
     
     def _is_houtei(self) -> bool:
         """
@@ -408,7 +404,7 @@ class YakuJudge:
         Returns:
             bool: 河底撈魚が成立する場合はTrue, それ以外はFalse.
         """
-        return self.context.get('is_houtei', False)
+        return self.context.get('is_houtei', False) and not self.context.get('is_tsumo', False)
     
     def _is_rinshan(self) -> bool:
         """
@@ -417,7 +413,7 @@ class YakuJudge:
         Returns:
             bool: 嶺上開花が成立する場合はTrue, それ以外はFalse.
         """
-        return self.context.get('is_rinshan', False)
+        return self.context.get('is_rinshan', False) and self.context.get('is_tsumo', False)
     
     def _is_chankan(self) -> bool:
         """
@@ -426,7 +422,7 @@ class YakuJudge:
         Returns:
             bool: 槍槓が成立する場合はTrue, それ以外はFalse.
         """
-        return self.context.get('is_chankan', False)
+        return self.context.get('is_chankan', False) and not self.context.get('is_tsumo', False)
     
     # -- 2飜役の判定メソッド ---
     def _is_double_riichi(self) -> bool:
@@ -436,7 +432,8 @@ class YakuJudge:
         Returns:
             bool: ダブル立直が成立する場合はTrue, それ以外はFalse.
         """
-        return self.context.get('is_double_riichi', False)
+        return (self.context.get('is_menzen', False)
+                and self.context.get('is_double_riichi', False))
     
     def _is_sanshoku_doukou(self) -> bool:
         """
@@ -471,10 +468,11 @@ class YakuJudge:
             bool: 三暗刻が成立する場合はTrue, それ以外はFalse.
         """
         ankou_count = 0
-        called_mentsu_tuples = [tuple(sorted(called_mentsu.tiles)) for called_mentsu in self.called_mentsu_list]
+        called_mentsu_tuples = [tuple(sorted(Tile.to_normal(t) for t in call.tiles))
+                                for call in self.called_mentsu_list]
         
         # 面子の刻子をチェック.
-        for mentsu in self.mentsu_list:
+        for index, mentsu in enumerate(self.mentsu_list):
             # 刻子でなければスキップ
             if len(set(mentsu)) != 1:
                 continue
@@ -484,7 +482,9 @@ class YakuJudge:
                 is_ankou = False
             # ロン和了りで、和了牌がこの刻子を完成させた場合も暗刻ではない
             is_ron = not self.context.get('is_tsumo', False)
-            if is_ron and self.context.get('agari_hai') in mentsu:
+            if is_ron and ((self.has_agari_index and index == self.agari_mentsu_index)
+                           or (not self.has_agari_index and self.machi != 'tanki'
+                               and self.context.get('agari_hai') in mentsu)):
                 is_ankou = False
             if is_ankou:
                 ankou_count += 1
@@ -499,10 +499,8 @@ class YakuJudge:
         """
         # 面子の刻子の枚数をカウント.
         kotsu_list = self._get_kotsu()
-        # 面子の順子の枚数をカウント.
-        kantsu_list = self._get_kantsu()
-        # 刻子が4つ以上、順子が0つであれば対々和
-        return (len(kotsu_list) + len(kantsu_list)) == 4
+        # 槓子も含めて刻子が4つあれば対々和。
+        return len(kotsu_list) == 4
     
     def _is_sankantsu(self) -> bool:
         """
@@ -616,7 +614,8 @@ class YakuJudge:
         Returns:
             bool: 混全帯么九が成立する場合はTrue, それ以外はFalse.
         """
-        # 么九中牌が含まれているかをチェック
+        if not self._get_shuntsu():
+            return False
         if self.janto not in YAOCHUHAI:
             return False
         for mentsu in self.mentsu_list:
@@ -687,7 +686,7 @@ class YakuJudge:
         suit = ''
         for tile in self.hand:
             if tile[1] == 'z':
-                False
+                return False
             if len(suit) == 0:
                 suit = tile[1]
             elif suit != tile[1]:
@@ -704,9 +703,8 @@ class YakuJudge:
         """
         # 三元牌の刻子の枚数をカウント.
         kotsu_list = self._get_kotsu()
-        kantsu_list = self._get_kantsu()
         # 三元牌の刻子と槓子を合わせてカウント.
-        sangenpai_count = sum(1 for tile in kotsu_list + kantsu_list if tile in SANGENPAI)
+        sangenpai_count = sum(1 for tile in kotsu_list if tile in SANGENPAI)
         # 大三元は、3種類の三元牌がすべて刻子であることを確認.
         return sangenpai_count == 3
     
@@ -720,10 +718,11 @@ class YakuJudge:
         if not self.context.get('is_menzen', False):
             return False, False
         ankou_count = 0
-        called_mentsu_tuples = [tuple(sorted(called_mentsu.tiles)) for called_mentsu in self.called_mentsu_list]
+        called_mentsu_tuples = [tuple(sorted(Tile.to_normal(t) for t in call.tiles))
+                                for call in self.called_mentsu_list]
         
         # 面子の刻子をチェック.
-        for mentsu in self.mentsu_list:
+        for index, mentsu in enumerate(self.mentsu_list):
             # 刻子でなければスキップ
             if len(set(mentsu)) != 1:
                 continue
@@ -733,12 +732,14 @@ class YakuJudge:
                 is_ankou = False
             # ロン和了りで、和了牌がこの刻子を完成させた場合も暗刻ではない
             is_ron = not self.context.get('is_tsumo', False)
-            if is_ron and self.context.get('agari_hai') in mentsu:
+            if is_ron and ((self.has_agari_index and index == self.agari_mentsu_index)
+                           or (not self.has_agari_index and self.machi != 'tanki'
+                               and self.context.get('agari_hai') in mentsu)):
                 is_ankou = False
             if is_ankou:
                 ankou_count += 1
         # 四暗刻は、暗刻が4つあることを確認.
-        return ankou_count == 4, self.machi == 'tankii'
+        return ankou_count == 4, self.machi == 'tanki'
     
     def _is_suukantsu(self) -> bool:
         """
@@ -761,7 +762,7 @@ class YakuJudge:
         Returns:
             bool: 緑一色が成立する場合はTrue, それ以外はFalse.
         """
-        green_tiles = ['2s', '3s', '4s', '6s', '8s', '9s', '6z']
+        green_tiles = ['2s', '3s', '4s', '6s', '8s', '6z']
         for tile in self.hand:
             if tile not in green_tiles:
                 return False
@@ -805,8 +806,7 @@ class YakuJudge:
             return False
         # 風牌の刻子の枚数をカウント.
         kotsu_list = self._get_kotsu()
-        kantsu_list = self._get_kantsu()
-        kazehai_count = sum(1 for tile in kotsu_list + kantsu_list if tile in KAZEHAI)
+        kazehai_count = sum(1 for tile in kotsu_list if tile in KAZEHAI)
         # 小四喜は、4種類の風牌のうち3種類が刻子であることを確認.
         return kazehai_count == 3
     
@@ -841,8 +841,8 @@ class YakuJudge:
         hand_before_win.remove(self.context.get('agari_hai'))  # 雀頭を除外
         is_junsei = True
         tenpai_counts = collections.Counter(tile[0] for tile in hand_before_win)
-        # 純正九蓮宝燈は、1と9が2枚ずつ必要
-        if tenpai_counts.get('1', 0) != 2 or tenpai_counts.get('9', 0) != 2:
+        # 純正九蓮宝燈は、和了前に1と9が3枚ずつ必要
+        if tenpai_counts.get('1', 0) != 3 or tenpai_counts.get('9', 0) != 3:
             is_junsei = False
         # 2から8までの牌が1枚ずつ必要
         for i in range(2, 9):
@@ -859,8 +859,7 @@ class YakuJudge:
             bool: 大四喜が成立する場合はTrue, それ以外はFalse.
         """
         kotsu_list = self._get_kotsu()
-        kantsu_list = self._get_kantsu()
-        kazehai_count = sum(1 for tile in kotsu_list + kantsu_list if tile in KAZEHAI)
+        kazehai_count = sum(1 for tile in kotsu_list if tile in KAZEHAI)
         # 大四喜は、4種類の風牌がすべて刻子であることを確認.
         return kazehai_count == 4
     

@@ -31,8 +31,8 @@ const handleHandUpdate = (correctedHand) => {
  * @returns {string} - Viteが解決できる画像パス
  */
 const getTileImage = (tileName) => {
-    // 赤ドラ '5mr', '5pr', '5sr' も '5r' という画像ファイル名を参照するように修正
-    if (tileName === '5mr' || tileName === '5pr' || tileName === '5sr') {
+    // 赤五索の素材だけは5rというファイル名。
+    if (tileName === '5sr') {
         tileName = '5r';
     }
     return new URL(`../assets/images/pai-images/${tileName}.png`, import.meta.url).href;

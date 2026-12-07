@@ -18,7 +18,8 @@ const TILE_PALETTE = {
     '萬子(マンズ)': ['1m', '2m', '3m', '4m', '5m', '6m', '7m', '8m', '9m'],
     '筒子(ピンズ)': ['1p', '2p', '3p', '4p', '5p', '6p', '7p', '8p', '9p'],
     '索子(ソーズ)': ['1s', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s'],
-    '字牌(ジハイ)': ['1z', '2z', '3z', '4z', '5z', '6z', '7z']
+    '字牌(ジハイ)': ['1z', '2z', '3z', '4z', '5z', '6z', '7z'],
+    '赤牌': ['5mr', '5pr', '5sr']
 };
 
 // どの牌を修正中か、または牌を追加中かを管理する状態
@@ -26,6 +27,7 @@ const editingIndex = ref(null); // 'add' または数値インデックス
 
 // 画像パスを取得するヘルパー関数
 const getTileImage = (tileName) => {
+    if (tileName === '5sr') tileName = '5r';
     return new URL(`../assets/images/pai-images/${tileName}.png`, import.meta.url).href;
 };
 
@@ -51,8 +53,8 @@ const selectTileFromPalette = (tile) => {
 
 // 変更を保存してモーダルを閉じる
 const saveChanges = () => {
-    if (editableHand.value.length > 14) {
-        alert('手牌は14枚以下にしてください。');
+    if (editableHand.value.length > 18) {
+        alert('手牌は槓を含めて18枚以下にしてください。');
         return;
     }
     emit('save', editableHand.value);
@@ -73,7 +75,7 @@ const saveChanges = () => {
             <img :src="getTileImage(tile)" :alt="tile" class="tile-image" @click="startEditing(index)" />
             <button class="delete-btn" @click="deleteTile(index)">&times;</button>
             </div>
-            <button class="add-btn" @click="startEditing('add')" v-if="editableHand.length < 14">+</button>
+            <button class="add-btn" @click="startEditing('add')" v-if="editableHand.length < 18">+</button>
         </div>
         
         <div v-if="editingIndex !== null" class="palette-container">

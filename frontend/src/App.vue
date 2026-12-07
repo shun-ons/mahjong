@@ -221,11 +221,11 @@ const recalculateScore = (correctedHand) => {
           <legend>ドラ情報</legend>
           <p>カンマ区切りで記述してください.</p>
           <div class="form-group">
-            <label for="dora_indicators">ドラ:</label>
+            <label for="dora_indicators">ドラ表示牌:</label>
             <input type="text" id="dora_indicators" name="dora_indicators" placeholder="例: 5m, 2p" v-model="formData.dora_indicators">
           </div>
           <div class="form-group">
-            <label for="ura_dora_indicators">裏ドラ:</label>
+            <label for="ura_dora_indicators">裏ドラ表示牌:</label>
             <input type="text" id="ura_dora_indicators" name="ura_dora_indicators" placeholder="例: 3s, 6z" v-model="formData.ura_dora_indicators">
           </div>
           <button type="button" @click="openModal" class="help-btn"> ？</button>
@@ -239,7 +239,7 @@ const recalculateScore = (correctedHand) => {
               <option value="pon">ポン</option>
               <option value="chi">チー</option>
               <option value="minkan">明槓</option>
-              <option value="chakan">加槓</option>
+              <option value="kakan">加槓</option>
             </select>
             <input type="text" v-model="meld.tiles" placeholder="例: 1m,1m,1m" class="meld-tiles">
             <button type="button" @click="removeMeld(index)" class="remove-btn">-</button>

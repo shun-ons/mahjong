@@ -8,6 +8,7 @@ TILES = {
     'z': [f'{i}z' for i in range(1, 8)],   # 字牌 (1z-7z).
 }
 ALL_TILES = sum(TILES.values(), [])
+VALID_TILES = set(ALL_TILES) | {'5mr', '5pr', '5sr'}
 YAOCHUHAI = {"1m", "9m", "1p", "9p", "1s", "9s", "1z", "2z", "3z", "4z", "5z", "6z", "7z"}
 SANGENPAI = {"5z", "6z", "7z"}
 
@@ -111,6 +112,23 @@ class Call:
         """
         if call_type == "ankan":
             raise ValueError("Ankan (concealed kong) is not a call.")
+        if not isinstance(call_type, str) or call_type not in {"pon", "chi", "minkan", "kakan"}:
+            raise ValueError("鳴きの種類が正しくありません。")
+        if not isinstance(tiles, list) or any(
+            not isinstance(t, str) or t not in VALID_TILES for t in tiles
+        ):
+            raise ValueError("鳴き牌の表記が正しくありません。")
+        normal = sorted([Tile.to_normal(t) for t in tiles], key=Tile.sort_key)
+        if call_type == "chi":
+            valid = (len(normal) == 3 and normal[0][-1] in 'mps'
+                     and len({t[-1] for t in normal}) == 1
+                     and [int(t[0]) for t in normal]
+                     == list(range(int(normal[0][0]), int(normal[0][0]) + 3)))
+        else:
+            valid = (len(normal) == (3 if call_type == "pon" else 4)
+                     and len(set(normal)) == 1)
+        if not valid:
+            raise ValueError("鳴きの種類と牌の組み合わせが一致しません。")
         self.call_type = call_type  # "pon", "chi", "minkan", "kakan"
         self.tiles = sorted(tiles, key=Tile.sort_key)
         self.is_open = call_type != "ankan"

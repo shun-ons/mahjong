@@ -1,106 +1,70 @@
-# **設計書: `routes.py`**
+# 点数計算API
 
-## **1. 概要 (Overview)**
+`POST /api/calculate` は写真の認識と、認識結果を修正した後の再計算に対応する。
 
-このファイルは、Flaskアプリケーションにおける**エンドポイント（URL）を定義**する役割を担う。フロントエンドからのHTTPリクエストを受け取り、リクエスト内容に応じて適切な処理（AIモデルの呼び出し、点数計算の実行など）を呼び出し、最終的な結果をJSON形式でフロントエンドに返す。
+## 写真から計算
 
------
+`multipart/form-data` で送る。
 
-## **2. 依存関係 (Dependencies)**
+| キー | 内容 |
+| --- | --- |
+| `image` | 画像ファイル。JPEG、PNG、HEICなど |
+| `game_info` | 対局情報のJSON文字列 |
 
-| 種類 | モジュール / ライブラリ | 目的 |
-| :--- | :--- | :--- |
-| **外部** | `flask` | `request` (リクエスト情報), `jsonify` (JSON応答の作成) |
-| **内部** | `app` | Flaskアプリケーションのインスタンス |
-| **内部** | `models` | 牌検出を行うYOLOモデルのラッパー関数 |
-| **内部** | `app.mahjong_logic` | 点数計算を行う `score_calculator` モジュール |
-
------
-
-## **3. エンドポイント定義 (API Specification)**
-
-### **3.1. 点数計算API**
-
-- **機能説明:** アップロードされた麻雀のあがり画像と対局情報から、点数を計算して返す。
-- **URL:** `/api/calculate`
-- **HTTPメソッド:** `POST`
-- **リクエスト形式:** `multipart/form-data`
-  - リクエストは、**画像ファイル**と**対局情報のJSON文字列**の2つのパートで構成される。
-
-| キー | 型 | 必須 | 説明 |
-| :--- | :--- | :--- | :--- |
-| `image` | File | ✔️ | あがり形の画像ファイル (jpeg, pngなど) |
-| `game_info` | String | ✔️ | 対局情報を格納したJSON文字列（下記「データ構造」参照） |
-
------
-
-### **3.2. 処理フロー (Processing Flow)**
-
-1. `/api/calculate` への `POST` リクエストを受信する。
-2. リクエストデータから `image` ファイルと `game_info` 文字列を抽出する。
-3. **入力値検証:**
-      - `image` と `game_info` が存在するか検証する。なければエラー (HTTP 400)。
-      - `game_info` をJSONとして解析する。解析に失敗すればエラー (HTTP 400)。
-4. **牌検出:**
-      - `image` ファイルをメモリ上で開き、`models` の牌検出関数に渡す。
-      - 検出された牌のリストを取得する。
-5. **点数計算:**
-      - 検出された牌リストと、`game_info` の内容を `app.mahjong_logic.score_calculator` に渡す。
-      - 計算結果（役、符、飜、点数など）を受け取る。
-6. **応答生成:**
-      - 計算結果を「成功応答 (JSON)」の形式に整形する。
-      - `jsonify` を用いてクライアントに応答を返す (HTTP 200)。
-7. **例外処理:**
-      - 処理中に予期せぬエラーが発生した場合、「エラー応答 (JSON)」を返す (HTTP 500)。
-
------
-
-## **4. データ構造 (Data Structures)**
-
-### **4.1. リクエスト (`game_info` JSON)**
+`game_info` の例:
 
 ```json
 {
-  "is_tsumo": True,
-  "is_oya": False,
-  "is_reach": True,
-  "dora_indicators": ["5m", "5p"],
-  "ura_dora_indicators": ["6m", "6p"],
+  "agari_hai": "4s",
+  "is_tsumo": true,
+  "is_oya": false,
+  "is_riichi": true,
   "bakaze": "1z",
   "jikaze": "2z",
+  "dora_indicators": "3s",
+  "ura_dora_indicators": [],
   "renchan": 0,
-  "is_chankan": True,
-  "is_haitei": False,
-  "is_kaitei": True,
-  "is_ippatsu": False,
-  "is_riichi": True,
-  "is_tenhou": False,
-  "is_chiihou": False,
-  "is_rinshan": False,
-  }
+  "called_mentsu_list": []
+}
 ```
 
-### **4.2. 成功応答 (JSON)**
+副露の例は `{"type": "pon", "tiles": "5z,5z,5z"}`。
+前後の空白を除去し、種類と牌の組み合わせを検証する。
+写真には副露と和了牌を含め、槓は4枚すべてを写す。
+
+## 手牌を修正して再計算
+
+`Content-Type: application/json` で
+`{"game_info": { ...対局情報..., "hand": [ ...全牌... ] }}` を送る。
+この形式では画像認識モデルを読み込まない。
+手牌や表示牌の詳細な契約は [麻雀計算仕様](mahjong_logic_design.md) を参照。
+
+## 応答
+
+成功時はHTTP 200。
 
 ```json
 {
   "status": "success",
   "data": {
-    "hand": ["1m", "2m", "3m", "4p", "5p", "6p", "7s", "8s", "9s", "1z", "1z"],
-    "yaku": ["立直", "平和", "ドラ1"],
-    "han": 3,
-    "fu": 30,
-    "score_name": "子 3900点",
-    "score": 3900
+    "hand": ["1m", "2m", "3m", "4p", "5p", "6p", "2s", "2s", "2s", "3s", "4s", "5s", "6s", "7s"],
+    "yaku": ["平和", "門前清自摸和", "立直", "ドラ"],
+    "han": 4,
+    "fu": 20,
+    "score_name": "",
+    "called_mentsu": [],
+    "total": 5200,
+    "payment_from_oya": 2600,
+    "payment_per_ko": 1300
   }
 }
 ```
 
-### **4.3. エラー応答 (JSON)**
+合計点は `data.total`。ロンでは `payment_from_ron` を返す。
+役一覧 `data.yaku` は役名の文字列リスト。
 
-```json
-{
-  "status": "error",
-  "message": "計算に必要な情報が不足しています。" // エラー内容に応じたメッセージ
-}
-```
+入力不正・牌検出なし・和了形でない・役なしはHTTP 400。
+`{"status": "error", "message": "..."}` を返し、
+計算できなかった認識結果がある場合はトップレベルの `hand` も返す。
+画面はこの手牌を編集してJSON形式で再送できる。
+モデルファイルの欠落など、サーバー側の異常はHTTP 500。

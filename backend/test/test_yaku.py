@@ -38,10 +38,18 @@ class TestYakuJudge:
         analysis = {"type": "normal", "mentsu": [["1m","2m","3m"],["2p","3p","4p"],["5s","6s","7s"],["1z","1z","1z"]], "janto": "9p"}
         # contextの特定のフラグだけをTrueにする
         context = {context_flag: True, "is_menzen": True, "machi": "kanchan"}
+        if context_flag == 'is_ippatsu':
+            context['is_riichi'] = True
+        if context_flag in ('is_haitei', 'is_rinshan'):
+            context['is_tsumo'] = True
+            context['is_menzen'] = False
         judge = YakuJudge(analysis, [], context)
         result = judge.check_all_yaku()
-        
-        assert result == {expected_yaku_name: 1}
+
+        expected = {expected_yaku_name: 1}
+        if context_flag == 'is_ippatsu':
+            expected['立直'] = 1
+        assert result == expected
 
     @pytest.mark.parametrize("kotsu_tile, bakaze, jikaze, expected_yaku_name", [
         ("5z", "1z", "2z", "白"),
@@ -338,7 +346,7 @@ class TestYakuJudge:
         """九蓮宝燈（通常）のテスト"""
         # 1112345678999の形
         hand = ["1m","1m","1m","2m","3m","4m","5m","6m","7m","8m","9m","9m","9m","2m"]
-        agari_hai = "2m" # 9面待ちではない和了牌
+        agari_hai = "1m" # 余剰の2mを残すため通常の九蓮宝燈
         # analyzerの解析結果を模倣
         analysis = {"type": "normal", "mentsu": [["1m","1m","1m"],["2m","3m","4m"],["5m","6m","7m"],["9m","9m","9m"]], "janto": "8m"} # 仮の分解
         
@@ -354,7 +362,7 @@ class TestYakuJudge:
         # ヤオ九牌13種のうち1つが対子
         hand = ["1m","1m","9m","1p","9p","1s","9s","1z","2z","3z","4z","5z","6z","7z"]
         agari_hai = "9m"
-        analysis = {"type": "kokushi", "janto": "1m", "mentsu": [hand]}
+        analysis = {"type": "kokushi", "janto": "1m", "mentsu": hand}
         context = {"is_menzen": True, "agari_hai": agari_hai}
         
         judge = YakuJudge(analysis, [], context)
@@ -396,7 +404,7 @@ class TestYakuJudge:
         full_hand = hand + [agari_hai]
         
         # analyzerの解析結果を模倣
-        analysis = {"type": "kokushi", "janto": agari_hai}
+        analysis = {"type": "kokushi", "janto": agari_hai, "mentsu": full_hand}
         context = {"is_menzen": True, "agari_hai": agari_hai}
         
         judge = YakuJudge(analysis, [], context)
@@ -409,7 +417,7 @@ class TestYakuJudge:
         """純正九蓮宝燈（9面待ち）のテスト"""
         # セットアップ：九蓮宝燈の聴牌形で、9面待ちのいずれかで和了
         # 最終形は「1112345678999」になる
-        hand_before_win = ["1m","1m","1m","2m","3m","4m","5m","6m","7m","9m","9m","9m","9m"]
+        hand_before_win = ["1m","1m","1m","2m","3m","4m","5m","6m","7m","8m","9m","9m","9m"]
         agari_hai = "8m"
         full_hand = hand_before_win + [agari_hai]
         

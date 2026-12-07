@@ -15,8 +15,10 @@ import numpy as np
 from ultralytics import YOLO
 from glob import glob
 import io
-from PIL import Image
+from PIL import Image, ImageOps
 import pillow_heif
+
+pillow_heif.register_heif_opener()
 
 # --- 定数定義 ---
 MODEL_PATH: str = "./runs/detect/mahjong_train_v3/weights/best.pt"
@@ -219,7 +221,7 @@ def analyze_hand_from_image(image_data: bytes, model_path: str) -> List[str]:
 
     # 2. 画像データをOpenCVが扱える形式に変換する
     try:
-        image = Image.open(io.BytesIO(image_data)).convert("RGB")
+        image = ImageOps.exif_transpose(Image.open(io.BytesIO(image_data))).convert("RGB")
     except Exception as e:
         raise ValueError("画像データが不正で読み込めません。HEIC, JPEG, PNG形式か確認してください。") from e
 
@@ -285,7 +287,7 @@ if __name__ == "__main__":
         target_folder = "/home/hamuro/Search/mahjong/Mahjang.v2i.yolov8/test/images"
         all_results = process_folder(yolo_model, target_folder, return_with_conf=False)
 
-    print("\n" + "=" * 60)
-    print(f"<<< フォルダ内の全検出結果: {target_folder} >>>")
-    print("=" * 60)
-    pprint(all_results, indent=2)
+        print("\n" + "=" * 60)
+        print(f"<<< フォルダ内の全検出結果: {target_folder} >>>")
+        print("=" * 60)
+        pprint(all_results, indent=2)

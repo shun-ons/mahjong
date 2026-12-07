@@ -49,7 +49,7 @@ def test_calculate_score_success(client, mocker):
     game_info = {
         "is_tsumo": True,
         "is_oya": False,
-        # ... 他の必要な情報
+        "agari_hai": "1m",
     }
     
     data = {
@@ -76,7 +76,7 @@ def test_calculate_score_success(client, mocker):
     assert response_data['status'] == 'success'
     assert response_data['data']['han'] == 2
     assert response_data['data']['fu'] == 30
-    assert response_data['data']['score'] == 2000
+    assert response_data['data']['total'] == 2000
     assert "リーチ" in response_data['data']['yaku']
 
 
